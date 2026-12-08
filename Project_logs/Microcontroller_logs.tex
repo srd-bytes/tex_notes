@@ -1,0 +1,31 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=1.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{hyperref}
+\usepackage[most]{tcolorbox}
+\usepackage{enumitem}
+\usepackage{parskip}
+\setlist{nosep}
+\hypersetup{colorlinks=true,linkcolor=Blue}
+
+\newtheorem{definition}{Definition}[section]
+\newtheorem{theorem}[definition]{Theorem}
+
+\newtcolorbox{note}{colback=blue!5,colframe=blue!60!black}
+\newtcolorbox{key}{colback=green!5,colframe=green!50!black}
+
+\title{Working with microcontrollers}
+\author{Soumya Ranjan Das}
+\date{}
+
+\begin{document}
+	\maketitle
+	\tableofcontents
+	
+	\section{What do I want to learn?}
+	
+	\input{./microcontroller_src/objective.tex}
+	
+	
+\end{document}
