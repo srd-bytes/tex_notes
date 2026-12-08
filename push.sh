@@ -87,8 +87,7 @@ if ! git diff --cached --quiet; then
 
     git commit -m "$MESSAGE"
 
-else
-    echo "No new changes to commit."
+else    echo "No new changes to commit."
 fi
 
 git rev-parse --verify HEAD >/dev/null 2>&1 ||
@@ -98,13 +97,22 @@ git rev-parse --verify HEAD >/dev/null 2>&1 ||
 # 8. Fetch remote changes
 # ------------------------------------------
 
-echo "Fetching remote changes..."
-
-git fetch origin "$BRANCH" ||
-    error_exit "Fetch failed."
+echo "Checking remote branches..."
 
 REMOTE_SHA="$(git ls-remote --heads origin "$BRANCH" | awk 'NR==1 {print $1}')"
 
+if [[ -n "$REMOTE_SHA" ]]; then
+
+    echo "Remote main branch exists."
+    git fetch origin "$BRANCH" ||
+        error_exit "Fetch failed."
+
+else
+
+    echo "Remote main branch does not exist."
+    echo "Repository is empty or has no main branch."
+
+fi
 # ------------------------------------------
 # 9. Integrate remote changes
 # ------------------------------------------
