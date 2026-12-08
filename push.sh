@@ -1,5 +1,6 @@
 
 #!/usr/bin/env bash
+
 set -Eeuo pipefail
 
 BRANCH="main"
@@ -11,17 +12,13 @@ error_exit() {
 }
 
 # ------------------------------------------
-# Check dependencies
+# 1. Check dependencies
 # ------------------------------------------
 
 command -v git >/dev/null || error_exit "Git is not installed."
-command -v gh >/dev/null || error_exit "GitHub CLI is not installed."
-
-gh auth status >/dev/null 2>&1 ||
-    error_exit "Run gh auth login first."
 
 # ------------------------------------------
-# Initialize local repository
+# 2. Initialize local repository if necessary
 # ------------------------------------------
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -33,24 +30,14 @@ ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
 # ------------------------------------------
-# Check branch
-# ------------------------------------------
-
-CURRENT_BRANCH="$(git branch --show-current)"
-
-if [[ "$CURRENT_BRANCH" != "$BRANCH" ]]; then
-    error_exit "Expected branch '$BRANCH'. Current branch: '$CURRENT_BRANCH'."
-fi
-
-# ------------------------------------------
-# Ask for remote URL
+# 3. Configure remote if missing
 # ------------------------------------------
 
 if ! git remote get-url origin >/dev/null 2>&1; then
 
-    echo "No remote configured."
+    echo "No remote repository configured."
 
-    read -rp "Enter your GitHub repository URL: " REMOTE_URL
+    read -rp "Enter GitHub repository URL: " REMOTE_URL
 
     [[ -n "$REMOTE_URL" ]] || error_exit "URL cannot be empty."
 
@@ -60,49 +47,35 @@ fi
 
 REMOTE_URL="$(git remote get-url origin)"
 
-echo "Using remote: $REMOTE_URL"
+echo "Remote: $REMOTE_URL"
 
 # ------------------------------------------
-# Verify GitHub URL and identify repository
+# 4. Verify GitHub repository
 # ------------------------------------------
 
-REPO="${REMOTE_URL%.git}"
-
-if [[ "$REPO" =~ ^git@github\.com:([^/]+/[^/]+)$ ]]; then
-    REPO="${BASH_REMATCH[1]}"
-elif [[ "$REPO" =~ ^https?://github\.com/([^/]+/[^/]+)$ ]]; then
-    REPO="${BASH_REMATCH[1]}"
-else
-    error_exit "Unsupported GitHub URL format."
+if ! git ls-remote "$REMOTE_URL" >/dev/null 2>&1; then
+    error_exit "Cannot access remote repository. Check URL, existence and authentication."
 fi
 
 # ------------------------------------------
-# Check whether remote exists
+# 5. Check branch
 # ------------------------------------------
 
-if ! gh repo view "$REPO" >/dev/null 2>&1; then
+CURRENT_BRANCH="$(git branch --show-current)"
 
-    echo "GitHub repository does not exist."
-    read -rp "Create this repository on GitHub? (y/n): " ANSWER
-
-    if [[ "$ANSWER" =~ ^[Yy]$ ]]; then
-        gh repo create "$REPO" --private ||
-            error_exit "Repository creation failed."
-    else
-        error_exit "Repository creation cancelled."
-    fi
-
+if [[ "$CURRENT_BRANCH" != "$BRANCH" ]]; then
+    error_exit "Expected branch '$BRANCH'. Current branch: '$CURRENT_BRANCH'."
 fi
 
 # ------------------------------------------
-# Check Git identity
+# 6. Check Git identity
 # ------------------------------------------
 
 git var GIT_AUTHOR_IDENT >/dev/null 2>&1 ||
     error_exit "Configure Git username and email."
 
 # ------------------------------------------
-# Commit local changes
+# 7. Commit local changes
 # ------------------------------------------
 
 git add -A
@@ -115,17 +88,17 @@ if ! git diff --cached --quiet; then
     git commit -m "$MESSAGE"
 
 else
-    echo "No new local changes."
+    echo "No new changes to commit."
 fi
 
 git rev-parse --verify HEAD >/dev/null 2>&1 ||
     error_exit "No local commit exists."
 
 # ------------------------------------------
-# Fetch remote
+# 8. Fetch remote changes
 # ------------------------------------------
 
-echo "Fetching GitHub changes..."
+echo "Fetching remote changes..."
 
 git fetch origin "$BRANCH" ||
     error_exit "Fetch failed."
@@ -133,7 +106,7 @@ git fetch origin "$BRANCH" ||
 REMOTE_SHA="$(git ls-remote --heads origin "$BRANCH" | awk 'NR==1 {print $1}')"
 
 # ------------------------------------------
-# Integrate remote history
+# 9. Integrate remote changes
 # ------------------------------------------
 
 if [[ -n "$REMOTE_SHA" ]]; then
@@ -152,12 +125,13 @@ else
 fi
 
 # ------------------------------------------
-# Push
+# 10. Push
 # ------------------------------------------
 
-git push -u origin "$BRANCH" ||
-    error_exit "Push failed."
+git push -u origin "$BRANCH"
 
 echo
+echo "================================"
 echo "Upload completed successfully!"
+echo "================================"
 
